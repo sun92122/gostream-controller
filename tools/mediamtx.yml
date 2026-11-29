@@ -1,0 +1,21 @@
+# MediaMTX 區域網路低延遲設定檔（供 OBS WHIP -> iPad Multiview 監看使用）
+# 啟動方式：mediamtx mediamtx.yml
+
+logLevel: info
+
+# 開啟 WebRTC（供 OBS WHIP 推流與 iPad MONITOR 分頁低延遲觀看）
+webrtc: yes
+webrtcAddress: :8889
+webrtcLocalUDPAddress: :8189
+webrtcLocalTCPAddress: :8189
+# 純區網環境清空外部 STUN 伺服器，避免無外網時連線延遲 20 秒
+webrtcICEServers2: []
+
+# 同時保留 HLS（備用，若需相容性播放可用 Port 8888）
+hls: yes
+hlsAddress: :8888
+hlsVariant: lowLatency
+
+# 允許任意串流路徑（如 /multiview）動態推流與拉流
+paths:
+  all_others:
