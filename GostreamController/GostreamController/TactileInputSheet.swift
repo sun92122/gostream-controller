@@ -7,12 +7,12 @@ enum TactileInputMode: Equatable, Sendable {
     case streamPath
     case channelName
 
-    var title: String {
+    func title(in lang: ResolvedLanguage) -> String {
         switch self {
-        case .ipAddress: return "輸入 IP 位址"
-        case .port: return "輸入連接埠 (Port)"
-        case .streamPath: return "輸入串流路徑 (Path)"
-        case .channelName: return "編輯頻道名稱"
+        case .ipAddress: return L10n.t("input.ipTitle", lang)
+        case .port: return L10n.t("input.portTitle", lang)
+        case .streamPath: return L10n.t("input.pathTitle", lang)
+        case .channelName: return L10n.t("input.channelTitle", lang)
         }
     }
 
@@ -25,7 +25,7 @@ enum TactileInputMode: Equatable, Sendable {
         }
     }
 
-    var quickPresets: [String] {
+    func quickPresets(in lang: ResolvedLanguage) -> [String] {
         switch self {
         case .ipAddress:
             return ["192.168.1.", "192.168.0.", "10.0.0.", "127.0.0.1"]
@@ -34,7 +34,14 @@ enum TactileInputMode: Equatable, Sendable {
         case .streamPath:
             return ["/multiview", "/multiview/index.m3u8", "/live/stream", "/pgm"]
         case .channelName:
-            return ["主機位", "全景", "特寫", "講者", "簡報", "電腦", "遠景", "備援"]
+            switch lang {
+            case .zhHant:
+                return ["主機位", "全景", "特寫", "講者", "簡報", "電腦", "遠景", "備援"]
+            case .en:
+                return ["MAIN", "WIDE", "CLOSE", "HOST", "SLIDES", "PC", "STAGE", "BACKUP"]
+            case .ja:
+                return ["メイン", "引き", "寄り", "登壇者", "スライド", "PC", "全体", "予備"]
+            }
         }
     }
 }
@@ -47,16 +54,15 @@ struct TactileInputRequest: Identifiable {
     let onCommit: @MainActor (String) -> Void
 }
 
-/// 兼容 iPadOS 系統鍵盤與游標的快速選項輸入彈窗；IP 模式採用 4 格分段輸入（類似信用卡卡號欄）
+/// 兼容 iPadOS 系統鍵盤與游標的快速選項輸入彈窗；IP 模式採用 4 格分段輸入（支援繁中／英文／日文）
 struct TactileInputSheet: View {
     let request: TactileInputRequest
+    @Environment(\.resolvedLanguage) private var lang
     @Environment(\.dismiss) private var dismiss
 
-    // 一般單欄文字狀態
     @State private var draft: String
     @FocusState private var singleFieldFocused: Bool
 
-    // IP 四段輸入狀態
     @State private var ipSegments: [String]
     @FocusState private var focusedIPSegment: Int?
 
@@ -109,15 +115,14 @@ struct TactileInputSheet: View {
                     singleSystemInputSection
                 }
 
-                // 快速選項列（點擊即套用，並保留系統鍵盤與游標焦點）
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("快速選項")
+                    Text(L10n.t("input.quickPresets", lang))
                         .font(.caption.bold())
                         .foregroundStyle(Color.secondary)
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
-                            ForEach(request.mode.quickPresets, id: \.self) { preset in
+                            ForEach(request.mode.quickPresets(in: lang), id: \.self) { preset in
                                 Button(preset) {
                                     applyPreset(preset)
                                 }
@@ -133,12 +138,11 @@ struct TactileInputSheet: View {
                     }
                 }
 
-                // 剪貼簿與清除輔助列
                 HStack(spacing: 10) {
                     Button {
                         pasteFromClipboard()
                     } label: {
-                        Label("貼上剪貼簿", systemImage: "doc.on.clipboard")
+                        Label(L10n.t("input.paste", lang), systemImage: "doc.on.clipboard")
                             .font(.subheadline)
                     }
                     .buttonStyle(.bordered)
@@ -146,7 +150,7 @@ struct TactileInputSheet: View {
                     Button(role: .destructive) {
                         clearInput()
                     } label: {
-                        Label("清空", systemImage: "trash")
+                        Label(L10n.t("input.clear", lang), systemImage: "trash")
                             .font(.subheadline)
                     }
                     .buttonStyle(.bordered)
@@ -157,16 +161,16 @@ struct TactileInputSheet: View {
                 Spacer(minLength: 0)
             }
             .padding(20)
-            .navigationTitle(request.mode.title)
+            .navigationTitle(request.mode.title(in: lang))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") {
+                    Button(L10n.t("input.cancel", lang)) {
                         dismiss()
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("確認") {
+                    Button(L10n.t("input.confirm", lang)) {
                         commitAndDismiss()
                     }
                     .bold()
@@ -189,8 +193,6 @@ struct TactileInputSheet: View {
         }
         .preferredColorScheme(.dark)
     }
-
-    // MARK: - IP 四格分段輸入（信用卡風格 + 原生系統鍵盤與游標）
 
     private var ipFourSegmentInputSection: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -241,7 +243,7 @@ struct TactileInputSheet: View {
                 Image(systemName: isValidComposedIP ? "checkmark.circle.fill" : "info.circle")
                     .foregroundStyle(isValidComposedIP ? Color.green : Color.secondary)
                     .font(.caption)
-                Text(isValidComposedIP ? "有效 IPv4 位址：\(composedIP)" : "每格請輸入 0–255，輸滿 3 碼或按「.」會自動跳下一格")
+                Text(isValidComposedIP ? L10n.validIPv4(composedIP, lang) : L10n.t("input.ipHint", lang))
                     .font(.caption)
                     .foregroundStyle(isValidComposedIP ? Color.green : Color.secondary)
             }
@@ -258,7 +260,6 @@ struct TactileInputSheet: View {
     }
 
     private func handleIPSegmentInput(_ newValue: String, at index: Int) {
-        // 若使用者直接貼上完整 IP（含多個小數點），自動分配到四格
         if newValue.contains(".") {
             let splitParts = newValue.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
             if splitParts.count >= 4 {
@@ -268,7 +269,6 @@ struct TactileInputSheet: View {
                 focusedIPSegment = 3
                 return
             } else {
-                // 單純輸入「.」時，保留數字並自動跳往下一格
                 let cleaned = clampOctet(newValue)
                 ipSegments[index] = cleaned
                 if index < 3 {
@@ -281,7 +281,6 @@ struct TactileInputSheet: View {
         let cleaned = clampOctet(newValue)
         ipSegments[index] = cleaned
 
-        // 輸滿 3 碼（或數值 >= 26 且已輸入 2 碼時不強制，僅滿 3 碼）自動跳下一格
         if cleaned.count == 3 && index < 3 {
             focusedIPSegment = index + 1
         }
@@ -295,8 +294,6 @@ struct TactileInputSheet: View {
         }
         return digits
     }
-
-    // MARK: - 單欄系統輸入框（Port / Path / 頻道名稱）
 
     private var singleSystemInputSection: some View {
         HStack(spacing: 8) {
@@ -350,8 +347,6 @@ struct TactileInputSheet: View {
         }
     }
 
-    // MARK: - 快速選項 / 剪貼簿 / 清除 / 確認
-
     private func applyPreset(_ preset: String) {
         if request.mode == .ipAddress {
             let parts = preset.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
@@ -360,11 +355,7 @@ struct TactileInputSheet: View {
                 next[i] = clampOctet(parts[i])
             }
             ipSegments = next
-            if let firstEmpty = next.firstIndex(where: { $0.isEmpty }) {
-                focusedIPSegment = firstEmpty
-            } else {
-                focusedIPSegment = 3
-            }
+            focusedIPSegment = next.firstIndex(where: { $0.isEmpty }) ?? 3
         } else {
             draft = preset
             singleFieldFocused = true
@@ -409,7 +400,6 @@ struct TactileInputSheet: View {
     }
 }
 
-/// 系統原生質感輸入欄位外觀（點擊即開啟含系統鍵盤、游標與快速選項的輸入彈窗）
 struct TactileValueField: View {
     let icon: String?
     let iconColor: Color

@@ -1,24 +1,24 @@
 import SwiftUI
 
-/// 區域網路裝置探索彈窗：清楚呈現掃描進度，結束後列出所有可用導播機供一鍵連線
+/// 區域網路裝置探索彈窗（支援繁中／英文／日文即時切換）
 struct DiscoverySheetView: View {
     @Bindable var store: SwitcherStore
+    @Environment(\.resolvedLanguage) private var lang
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         VStack(spacing: 16) {
-            // 標題列
             HStack(spacing: 10) {
                 Image(systemName: "dot.radiowaves.left.and.right")
                     .font(.title2)
                     .foregroundStyle(store.scanner.isScanning ? Color.blue : Color.green)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("區域網路裝置探索")
+                    Text(L10n.t("disc.title", lang))
                         .font(.title3.bold())
                         .foregroundStyle(Color.white)
                     if let myIP = store.scanner.localIPAddress {
-                        Text("本機 IP：\(myIP) · 探索埠號：\(store.port)")
+                        Text(L10n.localIPPort(myIP, store.port, lang))
                             .font(.system(size: 12, design: .monospaced))
                             .foregroundStyle(Color.secondary)
                     }
@@ -26,27 +26,26 @@ struct DiscoverySheetView: View {
 
                 Spacer()
 
-                Button("關閉") {
+                Button(L10n.t("disc.close", lang)) {
                     store.scanner.stopScan()
                     dismiss()
                 }
                 .buttonStyle(.bordered)
             }
 
-            // 掃描進度區（進行中明顯呈現狀態與進度條）
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 10) {
                     if store.scanner.isScanning {
                         ProgressView()
                             .controlSize(.small)
                             .tint(.blue)
-                        Text("正在掃描區域網路...")
+                        Text(L10n.t("disc.scanning", lang))
                             .font(.subheadline.bold())
                             .foregroundStyle(Color.white)
                     } else {
                         Image(systemName: store.scanner.discovered.isEmpty ? "exclamationmark.circle" : "checkmark.circle.fill")
                             .foregroundStyle(store.scanner.discovered.isEmpty ? Color.orange : Color.green)
-                        Text(store.scanner.statusMessage.isEmpty ? "探索已就緒" : store.scanner.statusMessage)
+                        Text(finishedStatusText)
                             .font(.subheadline.bold())
                             .foregroundStyle(Color.white)
                     }
@@ -76,7 +75,6 @@ struct DiscoverySheetView: View {
                     .stroke(store.scanner.isScanning ? Color.blue.opacity(0.55) : Color(white: 0.22), lineWidth: 1)
             )
 
-            // 探索結果裝置清單
             Group {
                 if !store.scanner.discovered.isEmpty {
                     ScrollView {
@@ -104,7 +102,7 @@ struct DiscoverySheetView: View {
 
                                         Spacer()
 
-                                        Text(isCurrentConnected ? "已連線" : "點選連線")
+                                        Text(isCurrentConnected ? L10n.t("conn.connected", lang) : L10n.t("disc.tapToConnect", lang))
                                             .font(.subheadline.bold())
                                             .padding(.horizontal, 12)
                                             .padding(.vertical, 6)
@@ -130,7 +128,7 @@ struct DiscoverySheetView: View {
                         ProgressView()
                             .controlSize(.large)
                             .tint(.blue)
-                        Text("正在尋找區域網路上的 GoStream 導播機與虛擬導播機...")
+                        Text(L10n.t("disc.searchingDetail", lang))
                             .font(.subheadline)
                             .foregroundStyle(Color.secondary)
                             .multilineTextAlignment(.center)
@@ -143,10 +141,10 @@ struct DiscoverySheetView: View {
                         Image(systemName: "wifi.exclamationmark")
                             .font(.system(size: 34))
                             .foregroundStyle(Color.orange)
-                        Text("未發現可用裝置")
+                        Text(L10n.t("disc.notFound", lang))
                             .font(.headline)
                             .foregroundStyle(Color.white)
-                        Text("請確認導播機或 Mac 虛擬導播機與 iPad 位於同一區網，且連接埠 \(store.port) 未被防火牆阻擋。")
+                        Text(L10n.noDeviceHint(store.port, lang))
                             .font(.caption)
                             .foregroundStyle(Color.secondary)
                             .multilineTextAlignment(.center)
@@ -158,13 +156,12 @@ struct DiscoverySheetView: View {
             }
             .frame(maxHeight: .infinity)
 
-            // 底部操作列
             HStack(spacing: 12) {
                 if store.scanner.isScanning {
                     Button {
                         store.scanner.stopScan()
                     } label: {
-                        Label("停止掃描", systemImage: "stop.fill")
+                        Label(L10n.t("disc.stopScan", lang), systemImage: "stop.fill")
                             .frame(maxWidth: .infinity)
                             .frame(height: 44)
                     }
@@ -174,7 +171,7 @@ struct DiscoverySheetView: View {
                     Button {
                         store.scanner.startScan(port: store.port)
                     } label: {
-                        Label("重新掃描", systemImage: "arrow.clockwise")
+                        Label(L10n.t("disc.rescan", lang), systemImage: "arrow.clockwise")
                             .frame(maxWidth: .infinity)
                             .frame(height: 44)
                     }
@@ -186,7 +183,7 @@ struct DiscoverySheetView: View {
                     store.scanner.stopScan()
                     dismiss()
                 } label: {
-                    Text("手動輸入 IP")
+                    Text(L10n.t("disc.manualIP", lang))
                         .frame(width: 130, height: 44)
                 }
                 .buttonStyle(.bordered)
@@ -195,5 +192,12 @@ struct DiscoverySheetView: View {
         .padding(22)
         .background(Color(red: 0.09, green: 0.11, blue: 0.15))
         .preferredColorScheme(.dark)
+    }
+
+    private var finishedStatusText: String {
+        if let prefix = store.scanner.subnetPrefix {
+            return L10n.scanStatusFinished(store.scanner.discovered.count, prefix, UInt16(store.port), lang)
+        }
+        return L10n.t("disc.ready", lang)
     }
 }

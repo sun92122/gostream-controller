@@ -74,6 +74,12 @@ final class SwitcherStore {
     var ftbEnabled: Bool {
         didSet { UserDefaults.standard.set(ftbEnabled, forKey: "gsp_ftb_enabled") }
     }
+    var appLanguage: AppLanguage {
+        didSet { UserDefaults.standard.set(appLanguage.rawValue, forKey: "duetpad_language") }
+    }
+    var resolvedLanguage: ResolvedLanguage {
+        appLanguage.resolved
+    }
     var keepScreenAwake: Bool = true {
         didSet {
             UIApplication.shared.isIdleTimerDisabled = keepScreenAwake
@@ -112,6 +118,12 @@ final class SwitcherStore {
             self.pgmSafetyLock = true
         }
         self.ftbEnabled = UserDefaults.standard.bool(forKey: "gsp_ftb_enabled")
+        if let rawLang = UserDefaults.standard.string(forKey: "duetpad_language"),
+           let savedLang = AppLanguage(rawValue: rawLang) {
+            self.appLanguage = savedLang
+        } else {
+            self.appLanguage = .system
+        }
         if let savedNames = UserDefaults.standard.stringArray(forKey: "gsp_channel_names"), savedNames.count == 8 {
             self.channelNames = savedNames
         } else {

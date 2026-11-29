@@ -8,6 +8,7 @@ struct GostreamControllerApp: App {
         WindowGroup {
             ContentView(store: store)
                 .preferredColorScheme(.dark)
+                .environment(\.resolvedLanguage, store.resolvedLanguage)
         }
     }
 }

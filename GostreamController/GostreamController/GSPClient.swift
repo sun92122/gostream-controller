@@ -16,6 +16,15 @@ nonisolated enum GSPConnectionState: Equatable, Sendable {
         }
     }
 
+    func localizedLabel(_ lang: ResolvedLanguage) -> String {
+        switch self {
+        case .disconnected: return L10n.t("conn.disconnected", lang)
+        case .connecting: return L10n.t("conn.connecting", lang)
+        case .connected: return L10n.t("conn.connected", lang)
+        case .failed(let msg): return L10n.connFailed(msg, lang)
+        }
+    }
+
     var isConnected: Bool {
         if case .connected = self { return true }
         return false

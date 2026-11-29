@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @Bindable var store: SwitcherStore
+    @Environment(\.resolvedLanguage) private var lang
     @State private var selectedTab: SettingsTab = .system
     @State private var showTopPanel: Bool = true
 
@@ -19,6 +20,7 @@ struct ContentView: View {
         .background(Color(red: 0.06, green: 0.07, blue: 0.09))
         .sheet(isPresented: $store.showDiscoverySheet) {
             DiscoverySheetView(store: store)
+                .environment(\.resolvedLanguage, store.resolvedLanguage)
                 .presentationDetents([.medium, .large])
         }
         .onAppear {
@@ -31,7 +33,6 @@ struct ContentView: View {
 
     private var topStatusBar: some View {
         HStack(spacing: 12) {
-            // 連線狀態指示燈
             HStack(spacing: 8) {
                 Circle()
                     .fill(statusColor)
@@ -39,14 +40,13 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(store.deviceName)
                         .font(.caption.bold())
-                        .foregroundStyle(.white)
-                    Text("\(store.host):\(store.port) · \(store.connectionState.label)")
+                        .foregroundStyle(Color.white)
+                    Text("\(store.host):\(store.port) · \(store.connectionState.localizedLabel(lang))")
                         .font(.system(size: 10, design: .monospaced))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.secondary)
                 }
             }
 
-            // REC / LIVE 警示燈
             if store.isRecording {
                 statusBadge("REC", color: .red)
             }
@@ -59,7 +59,6 @@ struct ContentView: View {
 
             Spacer()
 
-            // 分頁切換列
             HStack(spacing: 6) {
                 ForEach(SettingsTab.allCases) { tab in
                     Button {
@@ -91,7 +90,7 @@ struct ContentView: View {
             } label: {
                 Image(systemName: showTopPanel ? "chevron.up.circle" : "chevron.down.circle")
                     .font(.title3)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondary)
             }
             .buttonStyle(.plain)
         }
@@ -121,7 +120,7 @@ struct ContentView: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
             .background(color.opacity(0.85))
-            .foregroundStyle(.white)
+            .foregroundStyle(Color.white)
             .clipShape(Capsule())
     }
 }

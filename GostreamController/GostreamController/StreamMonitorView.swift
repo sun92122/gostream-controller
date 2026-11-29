@@ -6,9 +6,17 @@ import Observation
 enum StreamProtocol: String, CaseIterable, Identifiable {
     case webRTC = "WebRTC (MediaMTX)"
     case hls = "HLS (HTTP)"
-    case customWeb = "自訂網頁"
+    case customWeb = "Custom Web"
 
     var id: String { rawValue }
+
+    func label(in lang: ResolvedLanguage) -> String {
+        switch self {
+        case .webRTC: return "WebRTC (MediaMTX)"
+        case .hls: return "HLS (HTTP)"
+        case .customWeb: return L10n.t("mon.protoCustom", lang)
+        }
+    }
 
     var defaultPort: String {
         switch self {
@@ -60,7 +68,7 @@ final class StreamMonitorState {
     var isPlaying: Bool = false
     var isMuted: Bool = true
     var showConfigSidebar: Bool = true
-    var statusText: String = "尚未播放（準備接收 MediaMTX WebRTC 串流）"
+    var statusText: String = ""
     var reloadToken: UUID = UUID()
     var savedPresets: [SavedStreamPreset] = []
 
@@ -117,16 +125,10 @@ final class StreamMonitorState {
 
     func startPlayback() {
         let trimmedHost = streamHost.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedHost.isEmpty else {
-            statusText = "請先輸入串流主機 IP"
-            return
-        }
+        guard !trimmedHost.isEmpty else { return }
         streamHost = trimmedHost
 
-        guard let url = URL(string: composedURLString) else {
-            statusText = "串流網址格式無效"
-            return
-        }
+        guard let url = URL(string: composedURLString) else { return }
 
         saveCurrentPreset()
 
@@ -138,13 +140,13 @@ final class StreamMonitorState {
             avPlayer.play()
             self.player = avPlayer
             self.isPlaying = true
-            self.statusText = "HLS 播放中：\(composedURLString)"
+            self.statusText = composedURLString
         case .webRTC, .customWeb:
             self.player?.pause()
             self.player = nil
             self.reloadToken = UUID()
             self.isPlaying = true
-            self.statusText = "WebRTC 連線中：\(composedURLString)"
+            self.statusText = composedURLString
         }
     }
 
@@ -152,7 +154,7 @@ final class StreamMonitorState {
         player?.pause()
         player = nil
         isPlaying = false
-        statusText = "已停止播放"
+        statusText = ""
     }
 
     func toggleMute() {
@@ -196,8 +198,8 @@ final class StreamMonitorState {
     }
 }
 
-/// 獨立影像串流監看分頁（使用內建觸控鍵盤輸入，100% 避開 iPadOS Swift Playgrounds 系統鍵盤問題）
 struct StreamMonitorView: View {
+    @Environment(\.resolvedLanguage) private var lang
     @State private var monitor = StreamMonitorState()
     @State private var activeInput: TactileInputRequest?
 
@@ -215,6 +217,7 @@ struct StreamMonitorView: View {
         .background(Color(red: 0.06, green: 0.07, blue: 0.09))
         .sheet(item: $activeInput) { req in
             TactileInputSheet(request: req)
+                .environment(\.resolvedLanguage, lang)
                 .presentationDetents([.medium, .large])
         }
     }
@@ -247,13 +250,13 @@ struct StreamMonitorView: View {
                 VStack(spacing: 10) {
                     Image(systemName: "rectangle.grid.2x2")
                         .font(.system(size: 38))
-                        .foregroundStyle(.secondary)
-                    Text("Multiview 低延遲監看視窗")
+                        .foregroundStyle(Color.secondary)
+                    Text(L10n.t("mon.title", lang))
                         .font(.headline)
-                        .foregroundStyle(.white)
-                    Text(monitor.statusText)
+                        .foregroundStyle(Color.white)
+                    Text(monitor.statusText.isEmpty ? L10n.t("mon.idle", lang) : monitor.statusText)
                         .font(.caption.monospaced())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.secondary)
                         .multilineTextAlignment(.center)
                 }
                 .padding()
@@ -264,7 +267,7 @@ struct StreamMonitorView: View {
                     if monitor.isPlaying {
                         HStack(spacing: 6) {
                             Circle().fill(.green).frame(width: 8, height: 8)
-                            Text(monitor.selectedProtocol.rawValue)
+                            Text(monitor.selectedProtocol.label(in: lang))
                                 .font(.system(size: 11, weight: .bold, design: .monospaced))
                         }
                         .padding(.horizontal, 10)
@@ -310,7 +313,7 @@ struct StreamMonitorView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color.white)
                 }
                 .padding(10)
                 Spacer()
@@ -325,24 +328,24 @@ struct StreamMonitorView: View {
     private var configSidebar: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text("獨立串流來源設定")
+                Text(L10n.t("mon.configTitle", lang))
                     .font(.headline)
 
-                Picker("協定", selection: Binding(
+                Picker("Protocol", selection: Binding(
                     get: { monitor.selectedProtocol },
                     set: { monitor.applyProtocolDefaults($0) }
                 )) {
                     ForEach(StreamProtocol.allCases) { proto in
-                        Text(proto.rawValue).tag(proto)
+                        Text(proto.label(in: lang)).tag(proto)
                     }
                 }
                 .pickerStyle(.segmented)
 
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("串流主機 IP (Mac / MediaMTX)")
+                        Text(L10n.t("mon.hostLabel", lang))
                             .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.secondary)
                         TactileValueField(
                             placeholder: "192.168.1.100",
                             value: monitor.streamHost
@@ -356,7 +359,7 @@ struct StreamMonitorView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Port")
                             .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.secondary)
                         TactileValueField(
                             placeholder: "8889",
                             value: monitor.streamPort
@@ -370,9 +373,9 @@ struct StreamMonitorView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("串流路徑 (Path)")
+                    Text(L10n.t("mon.pathLabel", lang))
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.secondary)
                     TactileValueField(
                         placeholder: "/multiview",
                         value: monitor.streamPath
@@ -384,14 +387,14 @@ struct StreamMonitorView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("觀看位址：\(monitor.composedURLString)")
+                    Text(L10n.watchURL(monitor.composedURLString, lang))
                         .font(.system(size: 10.5, design: .monospaced))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.secondary)
                         .lineLimit(2)
                     if monitor.selectedProtocol == .webRTC {
-                        Text("OBS WHIP：\(monitor.obsWhipURLString)")
+                        Text("OBS WHIP: \(monitor.obsWhipURLString)")
                             .font(.system(size: 10.5, design: .monospaced))
-                            .foregroundStyle(.cyan)
+                            .foregroundStyle(Color.cyan)
                             .lineLimit(2)
                     }
                 }
@@ -400,13 +403,16 @@ struct StreamMonitorView: View {
                     Button {
                         monitor.startPlayback()
                     } label: {
-                        Label(monitor.isPlaying ? "重新連線" : "開始監看", systemImage: "play.fill")
-                            .frame(maxWidth: .infinity)
+                        Label(
+                            monitor.isPlaying ? L10n.t("mon.reload", lang) : L10n.t("mon.start", lang),
+                            systemImage: "play.fill"
+                        )
+                        .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(.green)
 
-                    Button("停止") {
+                    Button(L10n.t("mon.stop", lang)) {
                         monitor.stopPlayback()
                     }
                     .buttonStyle(.bordered)
@@ -415,9 +421,9 @@ struct StreamMonitorView: View {
 
                 if !monitor.savedPresets.isEmpty {
                     Divider()
-                    Text("最近串流來源")
+                    Text(L10n.t("mon.recentStreams", lang))
                         .font(.caption.bold())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.secondary)
 
                     VStack(spacing: 6) {
                         ForEach(monitor.savedPresets) { preset in
@@ -428,10 +434,10 @@ struct StreamMonitorView: View {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(preset.label)
                                             .font(.caption.bold())
-                                            .foregroundStyle(.white)
+                                            .foregroundStyle(Color.white)
                                         Text(preset.urlString)
                                             .font(.system(size: 10, design: .monospaced))
-                                            .foregroundStyle(.secondary)
+                                            .foregroundStyle(Color.secondary)
                                             .lineLimit(1)
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -443,7 +449,7 @@ struct StreamMonitorView: View {
                                 } label: {
                                     Image(systemName: "xmark")
                                         .font(.caption2)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Color.secondary)
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -504,15 +510,15 @@ private struct InlineStreamWebView: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            onStatusChange("已載入監看畫面")
+            onStatusChange("")
         }
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-            onStatusChange("連線失敗：\(error.localizedDescription)")
+            onStatusChange(error.localizedDescription)
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-            onStatusChange("載入失敗：\(error.localizedDescription)")
+            onStatusChange(error.localizedDescription)
         }
     }
 }

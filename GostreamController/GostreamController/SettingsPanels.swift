@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// 上層可切換設定抽屜：影像監看 / 音訊混音台 / Keyer & SuperSource / 媒體與輸出 / 系統與封包監看
+/// 上層可切換設定抽屜（完整支援繁中／英文／日文即時切換）
 struct SettingsPanelsView: View {
     @Bindable var store: SwitcherStore
     let selectedTab: SettingsTab
+    @Environment(\.resolvedLanguage) private var lang
     @State private var activeInput: TactileInputRequest?
 
     var body: some View {
@@ -25,6 +26,7 @@ struct SettingsPanelsView: View {
         .background(Color(red: 0.06, green: 0.07, blue: 0.09))
         .sheet(item: $activeInput) { req in
             TactileInputSheet(request: req)
+                .environment(\.resolvedLanguage, lang)
                 .presentationDetents([.medium, .large])
         }
     }
@@ -43,7 +45,7 @@ struct SettingsPanelsView: View {
                         Text(name)
                             .font(.caption.bold())
                             .lineLimit(1)
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Color.white)
 
                         Button {
                             store.cycleAudioEnable(channel: ch)
@@ -52,14 +54,14 @@ struct SettingsPanelsView: View {
                                 .font(.caption2.monospaced().bold())
                                 .frame(width: 68, height: 28)
                                 .background(audioModeColor(mode))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Color.white)
                                 .clipShape(RoundedRectangle(cornerRadius: 6))
                         }
                         .buttonStyle(.plain)
 
                         Text(String(format: "%+.1f dB", db))
                             .font(.caption2.monospaced())
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.secondary)
 
                         Slider(
                             value: Binding(
@@ -117,7 +119,7 @@ struct SettingsPanelsView: View {
                                 .font(.subheadline.monospaced().bold())
                                 .frame(width: 56, alignment: .leading)
 
-                            Picker("類型", selection: Binding(
+                            Picker("Type", selection: Binding(
                                 get: { store.uskType[idx] ?? "Luma" },
                                 set: { store.setUSKType(idx, type: $0) }
                             )) {
@@ -161,7 +163,7 @@ struct SettingsPanelsView: View {
                     Divider()
 
                     HStack {
-                        Text("\(store.transitionStyle) 轉場速度：\(store.transitionRate) 格")
+                        Text(L10n.transitionRateLabel(store.transitionStyle, store.transitionRate, lang))
                             .font(.subheadline.monospaced())
                         Spacer()
                         Stepper("", value: Binding(
@@ -186,15 +188,18 @@ struct SettingsPanelsView: View {
         ScrollView {
             HStack(alignment: .top, spacing: 20) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("錄影與直播串流")
+                    Text(L10n.t("media.recLiveTitle", lang))
                         .font(.headline)
 
                     HStack(spacing: 12) {
                         Button {
                             store.toggleRecording(iso: false)
                         } label: {
-                            Label(store.isRecording ? "停止錄影" : "開始 PGM 錄影", systemImage: "record.circle")
-                                .frame(maxWidth: .infinity)
+                            Label(
+                                store.isRecording ? L10n.t("media.stopRec", lang) : L10n.t("media.startPgmRec", lang),
+                                systemImage: "record.circle"
+                            )
+                            .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.borderedProminent)
                         .tint(store.isRecording ? .red : .gray)
@@ -202,7 +207,7 @@ struct SettingsPanelsView: View {
                         Button {
                             store.toggleRecording(iso: true)
                         } label: {
-                            Label("ISO 錄影", systemImage: "externaldrive.badge.plus")
+                            Label(L10n.t("media.isoRec", lang), systemImage: "externaldrive.badge.plus")
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.bordered)
@@ -212,8 +217,11 @@ struct SettingsPanelsView: View {
                     Button {
                         store.toggleLive()
                     } label: {
-                        Label(store.isLive ? "結束直播 (ON AIR)" : "開始直播串流", systemImage: "dot.radiowaves.left.and.right")
-                            .frame(maxWidth: .infinity)
+                        Label(
+                            store.isLive ? L10n.t("media.stopLive", lang) : L10n.t("media.startLive", lang),
+                            systemImage: "dot.radiowaves.left.and.right"
+                        )
+                        .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(store.isLive ? .red : .blue)
@@ -224,22 +232,22 @@ struct SettingsPanelsView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 10))
 
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("輸出路由與 Multiview")
+                    Text(L10n.t("media.outputTitle", lang))
                         .font(.headline)
 
                     HStack {
-                        Text("Multiview 版型")
+                        Text(L10n.t("media.mvLayout", lang))
                             .font(.subheadline)
                         Spacer()
                         Picker("Multiview", selection: Binding(
                             get: { store.multiViewLayout },
                             set: { store.setMultiViewLayout($0) }
                         )) {
-                            Text("版型 A").tag(0)
-                            Text("版型 B").tag(1)
+                            Text(L10n.t("media.layoutA", lang)).tag(0)
+                            Text(L10n.t("media.layoutB", lang)).tag(1)
                         }
                         .pickerStyle(.segmented)
-                        .frame(width: 180)
+                        .frame(width: 210)
                     }
 
                     outputPickerRow(title: "HDMI Out 1", outputId: 21001)
@@ -276,7 +284,7 @@ struct SettingsPanelsView: View {
         }
     }
 
-    // MARK: - 4. 連線設定、區網自動探索、頻道標籤與即時封包除錯日誌
+    // MARK: - 4. 連線設定、語言選擇、區網自動探索與即時封包除錯日誌
 
     private var isValidIPv4: Bool {
         let parts = store.host.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: ".")
@@ -292,22 +300,21 @@ struct SettingsPanelsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
-                        Text("導播機連線設定")
+                        Text(L10n.t("sys.connectionTitle", lang))
                             .font(.headline)
                         Spacer()
                         if let myIP = store.scanner.localIPAddress {
                             Text("iPad IP: \(myIP)")
                                 .font(.system(size: 11, design: .monospaced))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.secondary)
                         }
                     }
 
-                    // 點擊開啟內建觸控鍵盤（完全不受 iPadOS Swift Playgrounds 系統鍵盤 Bug 影響）
                     HStack(spacing: 8) {
                         TactileValueField(
                             icon: isValidIPv4 ? "network" : "exclamationmark.triangle",
                             iconColor: isValidIPv4 ? .green : .orange,
-                            placeholder: "例如 192.168.1.50",
+                            placeholder: L10n.t("sys.ipPlaceholder", lang),
                             value: store.host
                         ) {
                             activeInput = TactileInputRequest(mode: .ipAddress, initialValue: store.host) { newValue in
@@ -333,18 +340,21 @@ struct SettingsPanelsView: View {
                             store.autoReconnect = true
                             store.connect()
                         } label: {
-                            Label(store.connectionState.isConnected ? "重新連線" : "連線", systemImage: "bolt.horizontal.fill")
+                            Label(
+                                store.connectionState.isConnected ? L10n.t("sys.reconnect", lang) : L10n.t("sys.connect", lang),
+                                systemImage: "bolt.horizontal.fill"
+                            )
                         }
                         .buttonStyle(.borderedProminent)
                         .tint(.green)
                         .disabled(store.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
-                        Button("中斷") {
+                        Button(L10n.t("sys.disconnect", lang)) {
                             store.disconnect()
                         }
                         .buttonStyle(.bordered)
 
-                        Button("同步狀態") {
+                        Button(L10n.t("sys.sync", lang)) {
                             store.syncAllState()
                         }
                         .buttonStyle(.bordered)
@@ -353,9 +363,9 @@ struct SettingsPanelsView: View {
 
                     if !store.recentHosts.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("最近連線")
+                            Text(L10n.t("sys.recentHosts", lang))
                                 .font(.caption.bold())
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.secondary)
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 8) {
                                     ForEach(store.recentHosts, id: \.self) { recentIP in
@@ -371,7 +381,7 @@ struct SettingsPanelsView: View {
                                             } label: {
                                                 Image(systemName: "xmark")
                                                     .font(.system(size: 9, weight: .bold))
-                                                    .foregroundStyle(.secondary)
+                                                    .foregroundStyle(Color.secondary)
                                             }
                                             .buttonStyle(.plain)
                                         }
@@ -382,7 +392,7 @@ struct SettingsPanelsView: View {
                                                 ? Color.green.opacity(0.22)
                                                 : Color(red: 0.16, green: 0.18, blue: 0.23)
                                         )
-                                        .foregroundStyle(.white)
+                                        .foregroundStyle(Color.white)
                                         .clipShape(Capsule())
                                     }
                                 }
@@ -392,15 +402,14 @@ struct SettingsPanelsView: View {
 
                     Divider()
 
-                    // 區域網路自動探索觸發列（點擊開啟探索彈窗）
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Label("區域網路裝置探索", systemImage: "dot.radiowaves.left.and.right")
+                            Label(L10n.t("sys.lanDiscovery", lang), systemImage: "dot.radiowaves.left.and.right")
                                 .font(.subheadline.bold())
                             Text(
                                 store.scanner.discovered.isEmpty
-                                    ? "點擊掃描同網段可用導播機"
-                                    : "上次探索找到 \(store.scanner.discovered.count) 台可用裝置"
+                                    ? L10n.t("sys.lanDiscoveryHint", lang)
+                                    : L10n.lastFoundDevices(store.scanner.discovered.count, lang)
                             )
                             .font(.caption)
                             .foregroundStyle(Color.secondary)
@@ -409,7 +418,7 @@ struct SettingsPanelsView: View {
                         Button {
                             store.openDiscoveryAndScan()
                         } label: {
-                            Label("開啟探索", systemImage: "magnifyingglass")
+                            Label(L10n.t("sys.openDiscovery", lang), systemImage: "magnifyingglass")
                                 .font(.caption.bold())
                         }
                         .buttonStyle(.borderedProminent)
@@ -418,12 +427,25 @@ struct SettingsPanelsView: View {
 
                     Divider()
 
-                    Toggle("PGM 防誤切保護（需長按切換）", isOn: $store.pgmSafetyLock)
-                    Toggle("啟用 FTB 黑畫面按鍵", isOn: $store.ftbEnabled)
-                    Toggle("螢幕常亮（直播防休眠）", isOn: $store.keepScreenAwake)
+                    // 語言切換（預設跟隨系統，支援繁中／英文／日文即時切換）
+                    HStack {
+                        Label(L10n.t("sys.language", lang), systemImage: "globe")
+                            .font(.subheadline)
+                        Spacer()
+                        Picker(L10n.t("sys.language", lang), selection: $store.appLanguage) {
+                            ForEach(AppLanguage.allCases) { option in
+                                Text(option.displayName(in: lang)).tag(option)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                    }
+
+                    Toggle(L10n.t("sys.pgmLock", lang), isOn: $store.pgmSafetyLock)
+                    Toggle(L10n.t("sys.enableFTB", lang), isOn: $store.ftbEnabled)
+                    Toggle(L10n.t("sys.keepAwake", lang), isOn: $store.keepScreenAwake)
 
                     Divider()
-                    Text("自訂 8 路頻道名稱（點選編輯）")
+                    Text(L10n.t("sys.channelNames", lang))
                         .font(.subheadline.bold())
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 8) {
                         ForEach(0..<8, id: \.self) { i in
@@ -446,10 +468,10 @@ struct SettingsPanelsView: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text("即時封包監看（TX / RX）")
+                    Text(L10n.t("sys.packetLog", lang))
                         .font(.headline)
                     Spacer()
-                    Button("清除") {
+                    Button(L10n.t("sys.clear", lang)) {
                         store.logs.removeAll()
                     }
                     .font(.caption)
@@ -460,13 +482,13 @@ struct SettingsPanelsView: View {
                         ForEach(store.logs) { entry in
                             HStack(alignment: .top, spacing: 6) {
                                 Text(entry.timestamp)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.secondary)
                                 Text(entry.direction)
                                     .bold()
                                     .foregroundStyle(logColor(entry.direction))
                                     .frame(width: 28, alignment: .leading)
                                 Text(entry.message)
-                                    .foregroundStyle(.white)
+                                    .foregroundStyle(Color.white)
                             }
                             .font(.system(size: 11, design: .monospaced))
                         }
