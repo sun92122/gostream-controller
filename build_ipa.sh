@@ -15,6 +15,12 @@ rm -rf "$BUILD_DIR" "$DIST_DIR"
 mkdir -p "$BUILD_DIR" "$DIST_DIR"
 
 echo "==> 建置並封存 iOS arm64 Archive..."
+EXTRA_ARGS=()
+if [ -n "${MARKETING_VERSION:-}" ]; then
+  echo "    套用版本號 MARKETING_VERSION=${MARKETING_VERSION}"
+  EXTRA_ARGS+=("MARKETING_VERSION=${MARKETING_VERSION}")
+fi
+
 xcodebuild archive \
   -project "$PROJECT" \
   -scheme "$SCHEME" \
@@ -23,7 +29,8 @@ xcodebuild archive \
   -archivePath "$ARCHIVE_PATH" \
   CODE_SIGNING_ALLOWED=NO \
   CODE_SIGNING_REQUIRED=NO \
-  CODE_SIGN_IDENTITY=""
+  CODE_SIGN_IDENTITY="" \
+  "${EXTRA_ARGS[@]}"
 
 APP_PATH="$ARCHIVE_PATH/Products/Applications/GostreamController.app"
 if [ ! -d "$APP_PATH" ]; then
