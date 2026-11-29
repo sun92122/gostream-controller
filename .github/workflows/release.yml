@@ -1,0 +1,63 @@
+name: Build & Release iPad IPA
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release-ipa:
+    name: Build Unsigned IPA & Publish Release
+    # 專案使用 Xcode 27 的 project.xcproj 格式，因此指定 GitHub Actions 的 xcode-27 映像
+    runs-on: xcode-27
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode & SDK versions
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+
+      - name: Resolve release version
+        id: meta
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          else
+            TAG="dev-${GITHUB_SHA::7}"
+          fi
+          VERSION="${TAG#v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Build & Package Unsigned IPA
+        run: |
+          chmod +x ./build_ipa.sh
+          ./build_ipa.sh
+          mv dist/GostreamController.ipa "dist/DuetPad-${{ steps.meta.outputs.tag }}.ipa"
+          (cd dist && shasum -a 256 "DuetPad-${{ steps.meta.outputs.tag }}.ipa" > SHA256SUMS.txt)
+          ls -lh dist/
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DuetPad-${{ steps.meta.outputs.tag }}
+          path: |
+            dist/DuetPad-${{ steps.meta.outputs.tag }}.ipa
+            dist/SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: DuetPad ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            dist/DuetPad-${{ steps.meta.outputs.tag }}.ipa
+            dist/SHA256SUMS.txt
