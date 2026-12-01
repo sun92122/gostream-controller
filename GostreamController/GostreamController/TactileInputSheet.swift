@@ -6,6 +6,9 @@ enum TactileInputMode: Equatable, Sendable {
     case port
     case streamPath
     case channelName
+    case companionPageName
+    case companionVarName
+    case companionVarValue
 
     func title(in lang: ResolvedLanguage) -> String {
         switch self {
@@ -13,6 +16,9 @@ enum TactileInputMode: Equatable, Sendable {
         case .port: return L10n.t("input.portTitle", lang)
         case .streamPath: return L10n.t("input.pathTitle", lang)
         case .channelName: return L10n.t("input.channelTitle", lang)
+        case .companionPageName: return L10n.t("comp.pageNameTitle", lang)
+        case .companionVarName: return L10n.t("comp.varNameTitle", lang)
+        case .companionVarValue: return L10n.t("comp.varValueTitle", lang)
         }
     }
 
@@ -22,6 +28,9 @@ enum TactileInputMode: Equatable, Sendable {
         case .port: return "19010"
         case .streamPath: return "/multiview"
         case .channelName: return "CAM 1"
+        case .companionPageName: return "Main"
+        case .companionVarName: return "cue"
+        case .companionVarValue: return "READY"
         }
     }
 
@@ -30,7 +39,7 @@ enum TactileInputMode: Equatable, Sendable {
         case .ipAddress:
             return ["192.168.1.", "192.168.0.", "10.0.0.", "127.0.0.1"]
         case .port:
-            return ["19010", "8889", "8888", "1935"]
+            return ["19010", "8000", "16622", "8889", "8888"]
         case .streamPath:
             return ["/multiview", "/multiview/index.m3u8", "/live/stream", "/pgm"]
         case .channelName:
@@ -42,6 +51,12 @@ enum TactileInputMode: Equatable, Sendable {
             case .ja:
                 return ["メイン", "引き", "寄り", "登壇者", "スライド", "PC", "全体", "予備"]
             }
+        case .companionPageName:
+            return ["Main", "Audio", "Cameras", "Macros", "Cues", "PTZ"]
+        case .companionVarName:
+            return ["cue", "status", "show", "mic_gain"]
+        case .companionVarValue:
+            return ["intro", "main", "qa", "end", "READY", "LIVE", "BREAK"]
         }
     }
 }
@@ -101,7 +116,7 @@ struct TactileInputSheet: View {
                 return true
             }
             return false
-        case .streamPath, .channelName:
+        case .streamPath, .channelName, .companionPageName, .companionVarName, .companionVarValue:
             return true
         }
     }
@@ -343,7 +358,7 @@ struct TactileInputSheet: View {
         switch request.mode {
         case .ipAddress, .port: return .numberPad
         case .streamPath: return .URL
-        case .channelName: return .default
+        case .channelName, .companionPageName, .companionVarName, .companionVarValue: return .default
         }
     }
 
