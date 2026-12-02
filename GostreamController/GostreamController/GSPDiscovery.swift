@@ -9,6 +9,7 @@ nonisolated struct DiscoveredDevice: Identifiable, Equatable, Sendable {
     let port: UInt16
     let name: String
     let version: String?
+    let modelKind: OseeModelKind?
     let verifiedGSP: Bool
 }
 
@@ -164,7 +165,7 @@ final class GSPDiscoveryScanner {
 
     // MARK: - 單一主機 TCP + GSP 協定探測
 
-    nonisolated private static func probeHost(ip: String, port: UInt16) async -> DiscoveredDevice? {
+    nonisolated static func probeHost(ip: String, port: UInt16) async -> DiscoveredDevice? {
         guard let nwPort = NWEndpoint.Port(rawValue: port) else { return nil }
 
         return await withCheckedContinuation { continuation in
@@ -179,8 +180,13 @@ final class GSPDiscoveryScanner {
                 var finished = false
                 var foundName: String?
                 var foundVersion: String?
+                var foundModel: OseeModelKind?
                 var verified = false
                 let buffer = GSPPacketBuffer()
+
+                var resolvedModel: OseeModelKind? {
+                    foundModel ?? foundName.flatMap { OseeModelKind.infer(fromDeviceName: $0) }
+                }
             }
 
             let state = ProbeState()
@@ -201,6 +207,7 @@ final class GSPDiscoveryScanner {
                         port: port,
                         name: state.foundName ?? "OSEE GoStream",
                         version: state.foundVersion,
+                        modelKind: state.resolvedModel,
                         verifiedGSP: true
                     ))
                 } else {
@@ -219,14 +226,17 @@ final class GSPDiscoveryScanner {
                                 state.foundName = n
                             } else if cmd.id == "version", let v = cmd.value?.first?.stringValue {
                                 state.foundVersion = v
+                            } else if cmd.id == "deviceType", let code = cmd.value?.first?.intValue {
+                                state.foundModel = OseeModelKind(deviceTypeCode: code)
                             }
                         }
-                        if state.foundName != nil && state.foundVersion != nil {
+                        if state.foundName != nil && state.foundVersion != nil && state.foundModel != nil {
                             finish(DiscoveredDevice(
                                 ip: ip,
                                 port: port,
                                 name: state.foundName ?? "OSEE GoStream",
                                 version: state.foundVersion,
+                                modelKind: state.resolvedModel,
                                 verifiedGSP: true
                             ))
                             return
@@ -239,6 +249,7 @@ final class GSPDiscoveryScanner {
                                 port: port,
                                 name: state.foundName ?? "OSEE GoStream",
                                 version: state.foundVersion,
+                                modelKind: state.resolvedModel,
                                 verifiedGSP: true
                             ))
                         } else {
@@ -254,12 +265,14 @@ final class GSPDiscoveryScanner {
                 guard !state.finished else { return }
                 switch connState {
                 case .ready:
-                    // TCP 通了，立刻送出 GSP 查詢驗證是否為 GoStream 裝置
+                    // TCP 通了，立刻送出 GSP 查詢驗證是否為 GoStream 裝置與型號
                     let pkt1 = try? GSPCodec.encode(GSPCommand(id: "deviceName", type: "get"))
                     let pkt2 = try? GSPCodec.encode(GSPCommand(id: "version", type: "get"))
+                    let pkt3 = try? GSPCodec.encode(GSPCommand(id: "deviceType", type: "get"))
                     var combined = Data()
                     if let pkt1 { combined.append(pkt1) }
                     if let pkt2 { combined.append(pkt2) }
+                    if let pkt3 { combined.append(pkt3) }
 
                     if !combined.isEmpty {
                         conn.send(content: combined, completion: .contentProcessed { _ in })
@@ -274,6 +287,7 @@ final class GSPDiscoveryScanner {
                             port: port,
                             name: state.foundName ?? "GoStream 裝置 (Port \(port))",
                             version: state.foundVersion,
+                            modelKind: state.resolvedModel,
                             verifiedGSP: state.verified
                         ))
                     }

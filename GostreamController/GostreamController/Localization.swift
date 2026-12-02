@@ -87,6 +87,35 @@ nonisolated enum L10n {
         }
     }
 
+    static func transitionRateValueLabel(_ style: String, _ rate: Double, isSeconds: Bool, _ lang: ResolvedLanguage) -> String {
+        if isSeconds {
+            let formatted = String(format: "%.1f", rate)
+            switch lang {
+            case .zhHant: return "\(style) 轉場速度：\(formatted) 秒"
+            case .en: return "\(style) Transition Rate: \(formatted) s"
+            case .ja: return "\(style) トランジション速度：\(formatted) 秒"
+            }
+        } else {
+            return transitionRateLabel(style, Int(rate.rounded()), lang)
+        }
+    }
+
+    static func actionNotSupported(_ actionName: String, _ modelName: String, _ lang: ResolvedLanguage) -> String {
+        switch lang {
+        case .zhHant: return "\(modelName) 不支援「\(actionName)」"
+        case .en: return "\(modelName) does not support \(actionName)"
+        case .ja: return "\(modelName) は「\(actionName)」に非対応です"
+        }
+    }
+
+    static func actionNoResponse(_ actionName: String, _ lang: ResolvedLanguage) -> String {
+        switch lang {
+        case .zhHant: return "裝置未回應（\(actionName)），狀態維持不變"
+        case .en: return "No response for \(actionName); state unchanged"
+        case .ja: return "\(actionName) に応答がありません（状態維持）"
+        }
+    }
+
     static func lastFoundDevices(_ count: Int, _ lang: ResolvedLanguage) -> String {
         switch lang {
         case .zhHant: return "上次探索找到 \(count) 台可用裝置"
@@ -172,20 +201,40 @@ nonisolated enum L10n {
         "sys.keepAwake": ("螢幕常亮（直播防休眠）", "Keep Screen Awake", "画面を常にオンにする"),
         "sys.language": ("語言設定", "Language", "言語設定"),
         "sys.channelNames": ("自訂 8 路頻道名稱（點選編輯）", "Custom Channel Labels (Tap to Edit)", "チャンネル名設定（タップで編集）"),
+        "sys.customSourceNames": ("自訂輸入來源名稱（點選編輯）", "Custom Source Labels (Tap to Edit)", "ソース名設定（タップで編集）"),
+        "sys.deviceProfile": ("裝置機型設定", "Device Model", "機種プロファイル"),
+        "sys.protocol": ("通訊協定", "Protocol", "プロトコル"),
         "sys.packetLog": ("即時封包監看（TX / RX）", "Live Packet Monitor (TX / RX)", "パケットログ（TX / RX）"),
         "sys.clear": ("清除", "Clear", "消去"),
+
+        // 裝置型號與提示訊息
+        "model.autoDetect": ("自動偵測（依裝置回報）", "Auto Detect (From Device)", "自動検出（機器応答）"),
+        "notice.notConnected": ("尚未連線至導播機，無法執行操作", "Not connected to switcher", "スイッチャーに接続されていません"),
+        "notice.storageMissing": ("未偵測到錄影儲存裝置 (SD / SSD)", "No recording storage detected (SD / SSD)", "録画ストレージ (SD / SSD) が見つかりません"),
+        "notice.liveAbnormal": ("直播狀態異常，請檢查網路或推流金鑰", "Live stream abnormal — check network or key", "配信異常：ネットワークやキーを確認してください"),
 
         // Media & IO
         "media.recLiveTitle": ("錄影與直播串流", "Recording & Live Streaming", "録画・ライブ配信"),
         "media.startPgmRec": ("開始 PGM 錄影", "Start PGM Rec", "PGM 録画開始"),
         "media.stopRec": ("停止錄影", "Stop Recording", "録画停止"),
         "media.isoRec": ("ISO 錄影", "ISO Record", "ISO 録画"),
+        "media.stopIsoRec": ("停止 ISO 錄影", "Stop ISO Rec", "ISO 録画停止"),
+        "media.isoUnsupported": ("此機型不支援多軌 ISO 錄影", "ISO recording not supported on this model", "この機種は ISO 録画に非対応です"),
         "media.startLive": ("開始直播串流", "Go Live", "配信開始"),
         "media.stopLive": ("結束直播 (ON AIR)", "Stop Live (ON AIR)", "配信停止 (ON AIR)"),
+        "media.liveAbnormal": ("直播異常 (重新切換)", "Stream Abnormal", "配信異常"),
         "media.outputTitle": ("輸出路由與 Multiview", "Output Routing & Multiview", "出力ルーティング・マルチビュー"),
         "media.mvLayout": ("Multiview 版型", "Multiview Layout", "マルチビュー配置"),
         "media.layoutA": ("版型 A", "Layout A", "レイアウト A"),
         "media.layoutB": ("版型 B", "Layout B", "レイアウト B"),
+        "media.noOutputs": ("等待裝置回報輸出埠清單...", "Waiting for video output list...", "出力ポートリスト取得中..."),
+
+        // Keyer / SSRC
+        "keyer.uskTitle": ("Upstream Keyers (USK)", "Upstream Keyers (USK)", "Upstream Keyers (USK)"),
+        "keyer.dskTitle": ("Downstream Keyers & Transition", "Downstream Keyers & Transition", "Downstream Keyers & Transition"),
+        "keyer.noKeyers": ("此機型未回報可用的 Keyer", "No keyers available on this model", "この機種では利用可能な Keyer がありません"),
+        "keyer.unitFrames": ("格 (Frames)", "Frames", "フレーム"),
+        "keyer.unitSeconds": ("秒 (Sec)", "Seconds", "秒"),
 
         // Discovery Sheet
         "disc.title": ("區域網路裝置探索", "LAN Device Discovery", "LAN 機器スキャン"),

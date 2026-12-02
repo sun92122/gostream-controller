@@ -1,22 +1,24 @@
 # DuetPad (gostream-controller)
 
-專為 **OSEE GoStream Duet 8 ISO**（以及支援新版 v2 協定的 GoStream 系列導播機）打造的原生 iPad 觸控導播控制應用程式。採用 SwiftUI 與 Apple 原生 `Network.framework` 直連導播機 TCP `19010` 連接埠，免橋接主機、免付費 Apple Developer 帳號即可部署自用。
+專為 **OSEE GoStream 全系列導播機**（包含 `Duet 8 ISO`、`Duet / Duet SDI`、`Deck`、`Deck FANS`、`Deck PLUS`，並向下相容舊版 `GSP v1` 韌體）打造的原生 iPad 觸控導播控制應用程式。採用 SwiftUI 與 Apple 原生 `Network.framework` 直連導播機 TCP `19010` 連接埠，免橋接主機、免付費 Apple Developer 帳號即可部署自用。
 
-> A native iPadOS broadcast switcher controller for the OSEE GoStream Duet 8 ISO, built with SwiftUI and `Network.framework` (raw TCP port 19010).
+> A native iPadOS broadcast switcher controller for the OSEE GoStream series (Duet 8 ISO, Duet, Deck, FANS, PLUS), built with SwiftUI and `Network.framework` (raw TCP port 19010).
 
 - **GitHub**: [https://github.com/sun92122/gostream-controller](https://github.com/sun92122/gostream-controller)
 - **授權條款**: [Apache License 2.0](LICENSE)
 
 ## 功能特色
 
-- **雙層式實體導播台介面**
-  - **下層常駐切機區**：8 路 PGM（紅燈 Tally）與 PVW（綠燈預覽）、USK 1/2、DSK 1/2、MIX / DIP / WIPE 轉場風格、Macro 1–4、CUT / AUTO / FTB，以及支援雙向即時同步的垂直虛擬 T-Bar。
+- **多機型自動適配與雙層式實體導播台介面**
+  - **下層常駐切機區**：依機型動態顯示 4 / 8+ 路 PGM（紅燈 Tally）與 PVW（綠燈預覽）、USK / DSK 快捷鍵、MIX / DIP / WIPE 轉場風格、Macro 1–4、CUT / AUTO / FTB，以及支援雙向即時同步的垂直虛擬 T-Bar。
   - **上層可收合 5 大功能分頁**：
     - `MONITOR`：獨立 IP / Port / Path 的低延遲 Multiview 監看視窗，支援 **OBS WHIP → MediaMTX WebRTC (`:8889`)** 與 **HLS (`:8888`)**。
-    - `AUDIO`：8 軌音訊混音台（推桿音量 dB 調整、0 dB 重設、`OFF / ON / AFV` 三態切換）。
-    - `KEY / SSRC`：Upstream Key 類型（Luma / Chroma / Pattern / PiP）、DSK 與轉場速度設定。
-    - `MEDIA / IO`：PGM / ISO 錄影、直播推流啟停、Multiview 版型切換，以及 HDMI Out 1 / 2 與 SDI Out 輸出路由。
-    - `SYSTEM`：連線設定、最近連線紀錄、頻道名稱自訂、多語言切換與即時 TX/RX 封包監看日誌。
+    - `AUDIO`：依裝置實際音訊源（`IN 1–8` / `MIC 1–2` / `AUX`）動態展開推桿（`-75` 至 `+10 dB`、0 dB 重設；麥克風軌道自動略過 `AFV`）。
+    - `KEY / SSRC`：Upstream Key 類型（Luma / Chroma / Pattern / PIP）、DSK 與秒數／影格雙單位轉場速度設定。
+    - `MEDIA / IO`：PGM / ISO 錄影（依機型與支援度顯示）、直播推流三態指示、Multiview 版型切換，以及動態偵測的 HDMI / SDI / USB 輸出路由。
+    - `SYSTEM`：連線設定、機型覆寫切換（Auto / Duet 8 ISO / Duet / Deck / FANS / PLUS）、協定世代顯示、自訂來源名稱與即時 TX/RX 封包日誌。
+- **不污染裝置狀態的防呆與非阻塞提示**
+  - 所有操作嚴格等待導播機回報或推播後才更新狀態；若遇到機型不支援、缺少 SD 卡（`ISORecordStartError`）或無回應指令，裝置狀態維持不變並顯示可關閉的頂部提醒橫幅。
 - **直播現場防誤觸保護**
   - **PGM 防誤切保護（預設開啟）**：PGM 列預設需長按 0.35 秒才會直接切出，避免誤觸。
   - **FTB 黑畫面鎖定（預設禁用）**：需於 `SYSTEM` 分頁手動啟用，開啟後支援 `0 / 1 / 2` 三態紅燈閃爍提醒。
@@ -43,6 +45,7 @@ gostream-controller/
 │       ├── TactileInputSheet.swift      # 系統鍵盤兼容之四格 IP 與快速選項輸入彈窗
 │       ├── SwitcherStore.swift          # @Observable 全機狀態中心與 200ms 指令佇列
 │       ├── GSPCodec.swift               # GSP v2 二進位封包編解碼與 CRC-16 Modbus
+│       ├── OseeDeviceProfile.swift      # OSEE 全系列機型定義、來源對照表與能力模型
 │       ├── GSPClient.swift              # Network.framework (NWConnection) TCP 客戶端
 │       ├── GSPDiscovery.swift           # 同網段並行 TCP 19010 探索與驗證器
 │       ├── Localization.swift           # 系統跟隨與中／英／日三語字典
@@ -89,6 +92,8 @@ gostream-controller/
 
 ```bash
 python3 tools/mock_duet8iso.py
+# 或指定模擬特定機型：duet8iso | duet8iso-v2 | duet | deck | fans | plus | v1
+python3 tools/mock_duet8iso.py --model deck --port 19010
 ```
 
 啟動後會監聽 Port `19010`（模擬器連 `localhost`，實體 iPad 可用內建區網探索自動找到 Mac），並可在終端機輸入以下指令模擬按下實體機按鍵：

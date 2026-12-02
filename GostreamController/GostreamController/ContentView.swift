@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum AppWorkspace: String, CaseIterable, Identifiable {
-    case switcher = "Duet 8 ISO"
+    case switcher = "Switcher"
     case companion = "Companion"
 
     var id: String { rawValue }
@@ -62,26 +62,80 @@ struct ContentView: View {
     }
 
     private var switcherWorkspace: some View {
-        VStack(spacing: 0) {
-            if showTopPanel {
-                SettingsPanelsView(store: store, selectedTab: selectedTab)
-                    .frame(maxHeight: .infinity)
+        ZStack(alignment: .top) {
+            VStack(spacing: 0) {
+                if showTopPanel {
+                    SettingsPanelsView(store: store, selectedTab: selectedTab)
+                        .frame(maxHeight: .infinity)
+                }
+
+                ConsoleView(store: store)
             }
 
-            ConsoleView(store: store)
+            if let notice = store.activeNotice {
+                noticeBanner(notice)
+                    .padding(.top, 10)
+                    .padding(.horizontal, 16)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
         }
+        .animation(.easeInOut(duration: 0.2), value: store.activeNotice?.id)
+    }
+
+    private func noticeBanner(_ notice: SwitcherNotice) -> some View {
+        let accent: Color = {
+            switch notice.severity {
+            case .error: return .red
+            case .warning: return .orange
+            case .info: return .blue
+            }
+        }()
+        let icon: String = {
+            switch notice.severity {
+            case .error: return "xmark.octagon.fill"
+            case .warning: return "exclamationmark.triangle.fill"
+            case .info: return "info.circle.fill"
+            }
+        }()
+
+        return HStack(spacing: 8) {
+            Image(systemName: icon)
+                .foregroundStyle(accent)
+            Text(notice.message)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.white)
+                .lineLimit(2)
+            Button {
+                store.dismissNotice()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(Color.secondary)
+                    .padding(4)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Color(red: 0.12, green: 0.14, blue: 0.18).opacity(0.96))
+        .clipShape(Capsule())
+        .overlay(
+            Capsule()
+                .stroke(accent.opacity(0.7), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.35), radius: 8, y: 3)
     }
 
     private var topStatusBar: some View {
         HStack(spacing: 12) {
-            // 獨立工作區切換（Duet 8 ISO 導播台 / Bitfocus Companion 後台）
+            // 獨立工作區切換（OSEE GoStream 導播台 / Bitfocus Companion 後台）
             Picker("Workspace", selection: $activeWorkspace) {
                 ForEach(AppWorkspace.allCases) { ws in
-                    Text(ws.rawValue).tag(ws)
+                    Text(ws == .switcher ? store.workspaceTitle : ws.rawValue).tag(ws)
                 }
             }
             .pickerStyle(.segmented)
-            .frame(width: 210)
+            .frame(width: 230)
 
             // 狀態指示（依當前工作區顯示對應連線狀態與角落快捷鈕）
             if activeWorkspace == .switcher {
@@ -90,9 +144,21 @@ struct ContentView: View {
                         .fill(statusColor)
                         .frame(width: 10, height: 10)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(store.deviceName)
-                            .font(.caption.bold())
-                            .foregroundStyle(Color.white)
+                        HStack(spacing: 5) {
+                            Text(store.deviceName)
+                                .font(.caption.bold())
+                                .foregroundStyle(Color.white)
+                            Text(store.effectiveModelKind.shortBadge)
+                                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(
+                                    (store.connectionState.isConnected ? Color.indigo : Color.white.opacity(0.14))
+                                        .opacity(0.65)
+                                )
+                                .foregroundStyle(Color.white)
+                                .clipShape(Capsule())
+                        }
                         Text("\(store.host):\(store.port) · \(store.connectionState.localizedLabel(lang))")
                             .font(.system(size: 10, design: .monospaced))
                             .foregroundStyle(Color.secondary)
@@ -100,10 +166,12 @@ struct ContentView: View {
                 }
 
                 if store.isRecording {
-                    statusBadge("REC", color: .red)
+                    statusBadge(store.isISORecording ? "ISO" : "REC", color: .red)
                 }
-                if store.isLive {
+                if store.liveStatus == 1 {
                     statusBadge("LIVE", color: .red)
+                } else if store.liveStatus == 2 {
+                    statusBadge("LIVE!", color: .orange)
                 }
                 if store.pgmSafetyLock {
                     statusBadge("LOCK", color: .orange)

@@ -21,7 +21,7 @@ struct ConsoleView: View {
             HStack(spacing: 14) {
                 transitionButtons
                 VirtualTBar(
-                    value: store.tBar,
+                    value: store.displayedTBar,
                     onChange: { store.setTBar($0) },
                     onEnd: { store.setTBar($0, force: true) }
                 )
@@ -52,44 +52,49 @@ struct ConsoleView: View {
     // MARK: - 上排快取列（USK / DSK / Style / Macro）
 
     private var quickControlBar: some View {
-        HStack(spacing: 12) {
-            // USK
-            HStack(spacing: 6) {
-                Text("USK")
-                    .font(.caption2.monospaced().bold())
-                    .foregroundStyle(.secondary)
-                ForEach(0..<2, id: \.self) { idx in
-                    let active = store.uskOnAir[idx] ?? false
-                    SmallPadButton(
-                        title: "KEY \(idx + 1)",
-                        active: active,
-                        activeColor: .orange
-                    ) {
-                        store.toggleUSK(idx)
+        let caps = store.capabilities
+        return HStack(spacing: 12) {
+            if caps.keyCount > 0 {
+                // USK
+                HStack(spacing: 6) {
+                    Text("USK")
+                        .font(.caption2.monospaced().bold())
+                        .foregroundStyle(.secondary)
+                    ForEach(0..<caps.keyCount, id: \.self) { idx in
+                        let active = store.uskOnAir[idx] ?? false
+                        SmallPadButton(
+                            title: "KEY \(idx + 1)",
+                            active: active,
+                            activeColor: .orange
+                        ) {
+                            store.toggleUSK(idx)
+                        }
                     }
                 }
+
+                Divider().frame(height: 28)
             }
 
-            Divider().frame(height: 28)
-
-            // DSK
-            HStack(spacing: 6) {
-                Text("DSK")
-                    .font(.caption2.monospaced().bold())
-                    .foregroundStyle(.secondary)
-                ForEach(0..<2, id: \.self) { idx in
-                    let active = store.dskOnAir[idx] ?? false
-                    SmallPadButton(
-                        title: "DSK \(idx + 1)",
-                        active: active,
-                        activeColor: .red
-                    ) {
-                        store.toggleDSK(idx)
+            if caps.dskCount > 0 {
+                // DSK
+                HStack(spacing: 6) {
+                    Text("DSK")
+                        .font(.caption2.monospaced().bold())
+                        .foregroundStyle(.secondary)
+                    ForEach(0..<caps.dskCount, id: \.self) { idx in
+                        let active = store.dskOnAir[idx] ?? false
+                        SmallPadButton(
+                            title: "DSK \(idx + 1)",
+                            active: active,
+                            activeColor: .red
+                        ) {
+                            store.toggleDSK(idx)
+                        }
                     }
                 }
-            }
 
-            Divider().frame(height: 28)
+                Divider().frame(height: 28)
+            }
 
             // Transition Style
             HStack(spacing: 6) {
@@ -106,50 +111,68 @@ struct ConsoleView: View {
 
             Spacer()
 
-            // Macro Quick Triggers
+            // Macro Quick Triggers (M1..M4 -> 0-based index 0..3)
             HStack(spacing: 6) {
                 Text("MACRO")
                     .font(.caption2.monospaced().bold())
                     .foregroundStyle(.secondary)
-                ForEach(1...4, id: \.self) { idx in
+                ForEach(1...4, id: \.self) { slot in
+                    let running = store.macroRunning[slot - 1] ?? false
                     SmallPadButton(
-                        title: "M\(idx)",
-                        active: false,
+                        title: "M\(slot)",
+                        active: running,
                         activeColor: .purple
                     ) {
-                        store.runMacro(idx)
+                        store.runMacro(slot: slot)
                     }
                 }
             }
         }
     }
 
-    // MARK: - PGM / PVW 8 路切換列
+    // MARK: - PGM / PVW 動態輸入切換列（支援 4/8+ 路機型）
 
     private func busRow(title: String, isPGM: Bool) -> some View {
-        HStack(spacing: 8) {
+        let sources = store.capabilities.inputSources
+        return HStack(spacing: 8) {
             Text(title)
                 .font(.caption.monospaced().bold())
                 .foregroundStyle(isPGM ? Color(red: 1.0, green: 0.45, blue: 0.52) : Color(red: 0.30, green: 0.88, blue: 0.55))
                 .frame(width: 38, alignment: .leading)
 
-            ForEach(1...8, id: \.self) { ch in
-                let isActive = isPGM ? (store.pgmIndex == ch) : (store.pvwIndex == ch)
-                let label = store.channelNames.indices.contains(ch - 1) ? store.channelNames[ch - 1] : "IN \(ch)"
-
-                TallyKeyButton(
-                    number: ch,
-                    label: label,
-                    isActive: isActive,
-                    isPGM: isPGM,
-                    requiresHold: isPGM && store.pgmSafetyLock
-                ) {
-                    if isPGM {
-                        store.selectPGM(ch)
-                    } else {
-                        store.selectPVW(ch)
+            if sources.count <= 8 {
+                ForEach(sources, id: \.self) { ch in
+                    busButton(for: ch, isPGM: isPGM, fixedWidth: nil)
+                }
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(sources, id: \.self) { ch in
+                            busButton(for: ch, isPGM: isPGM, fixedWidth: 78)
+                        }
                     }
                 }
+            }
+        }
+    }
+
+    private func busButton(for ch: Int, isPGM: Bool, fixedWidth: CGFloat?) -> some View {
+        let isActive = isPGM ? (store.pgmIndex == ch) : (store.pvwIndex == ch)
+        let badge = GSPSourceCatalog.shortBadge(for: ch, dialect: store.capabilities.dialect)
+        let label = store.label(forInputSource: ch)
+
+        return TallyKeyButton(
+            badgeText: badge,
+            label: label,
+            isActive: isActive,
+            isPGM: isPGM,
+            requiresHold: isPGM && store.pgmSafetyLock,
+            fixedWidth: fixedWidth
+        ) {
+            if isPGM {
+                store.selectPGM(ch)
+            } else {
+                store.selectPVW(ch)
             }
         }
     }
@@ -247,11 +270,12 @@ struct ConsoleView: View {
 // MARK: - 實體感 Tally 按鍵
 
 private struct TallyKeyButton: View {
-    let number: Int
+    let badgeText: String
     let label: String
     let isActive: Bool
     let isPGM: Bool
     let requiresHold: Bool
+    let fixedWidth: CGFloat?
     let action: () -> Void
 
     private var activeFill: Color {
@@ -260,14 +284,15 @@ private struct TallyKeyButton: View {
 
     var body: some View {
         let baseView = VStack(spacing: 4) {
-            Text("\(number)")
-                .font(.title3.monospaced().bold())
+            Text(badgeText)
+                .font(badgeText.count > 2 ? .headline.monospaced().bold() : .title3.monospaced().bold())
             Text(label)
                 .font(.system(size: 10, weight: .medium))
                 .lineLimit(1)
                 .truncationMode(.tail)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: fixedWidth == nil ? .infinity : fixedWidth)
+        .frame(width: fixedWidth)
         .frame(height: 68)
         .background(isActive ? activeFill : Color(red: 0.14, green: 0.16, blue: 0.20))
         .foregroundStyle(isActive ? .white : Color(white: 0.80))

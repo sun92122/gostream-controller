@@ -34,18 +34,26 @@ struct SettingsPanelsView: View {
     // MARK: - 1. 音訊混音台
 
     private var audioMixerPanel: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        let sources = store.capabilities.audioMixSources
+        return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 14) {
-                ForEach(1...8, id: \.self) { ch in
+                ForEach(sources, id: \.self) { ch in
                     let mode = store.audioEnable[ch] ?? 1
-                    let db = store.audioFader[ch] ?? 0.0
-                    let name = store.channelNames.indices.contains(ch - 1) ? store.channelNames[ch - 1] : "CH \(ch)"
+                    let db = store.displayedAudioFader(for: ch)
+                    let name = store.label(forAudioSource: ch)
+                    let isMic = GSPSourceCatalog.isMicSource(ch, dialect: store.capabilities.dialect)
+                    let badge = GSPSourceCatalog.audioShortBadge(for: ch, dialect: store.capabilities.dialect)
 
                     VStack(spacing: 10) {
-                        Text(name)
-                            .font(.caption.bold())
-                            .lineLimit(1)
-                            .foregroundStyle(Color.white)
+                        VStack(spacing: 2) {
+                            Text(name)
+                                .font(.caption.bold())
+                                .lineLimit(1)
+                                .foregroundStyle(Color.white)
+                            Text(isMic ? "\(badge) · NO AFV" : badge)
+                                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(Color.secondary)
+                        }
 
                         Button {
                             store.cycleAudioEnable(channel: ch)
@@ -65,10 +73,10 @@ struct SettingsPanelsView: View {
 
                         Slider(
                             value: Binding(
-                                get: { store.audioFader[ch] ?? 0.0 },
+                                get: { store.displayedAudioFader(for: ch) },
                                 set: { store.setAudioFader(channel: ch, db: $0) }
                             ),
-                            in: -60...10,
+                            in: -75...10,
                             step: 0.5
                         )
                         .tint(.green)
@@ -108,33 +116,41 @@ struct SettingsPanelsView: View {
     // MARK: - 2. Keyer 與轉場速度設定
 
     private var keyerPanel: some View {
-        ScrollView {
+        let caps = store.capabilities
+        return ScrollView {
             HStack(alignment: .top, spacing: 20) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Upstream Keyers (USK)")
+                    Text(L10n.t("keyer.uskTitle", lang))
                         .font(.headline)
-                    ForEach(0..<2, id: \.self) { idx in
-                        HStack {
-                            Text("KEY \(idx + 1)")
-                                .font(.subheadline.monospaced().bold())
-                                .frame(width: 56, alignment: .leading)
 
-                            Picker("Type", selection: Binding(
-                                get: { store.uskType[idx] ?? "Luma" },
-                                set: { store.setUSKType(idx, type: $0) }
-                            )) {
-                                Text("Luma").tag("Luma")
-                                Text("Chroma").tag("Chroma")
-                                Text("Pattern").tag("Pattern")
-                                Text("PiP").tag("Pip")
-                            }
-                            .pickerStyle(.segmented)
+                    if caps.keyCount == 0 {
+                        Text(L10n.t("keyer.noKeyers", lang))
+                            .font(.caption)
+                            .foregroundStyle(Color.secondary)
+                    } else {
+                        ForEach(0..<caps.keyCount, id: \.self) { idx in
+                            HStack {
+                                Text("KEY \(idx + 1)")
+                                    .font(.subheadline.monospaced().bold())
+                                    .frame(width: 56, alignment: .leading)
 
-                            Button(store.uskOnAir[idx] == true ? "ON AIR" : "OFF") {
-                                store.toggleUSK(idx)
+                                Picker("Type", selection: Binding(
+                                    get: { store.uskType[idx] ?? "Luma" },
+                                    set: { store.setUSKType(idx, type: $0) }
+                                )) {
+                                    Text("Luma").tag("Luma")
+                                    Text("Chroma").tag("Chroma")
+                                    Text("Pattern").tag("Pattern")
+                                    Text("PiP").tag("PIP")
+                                }
+                                .pickerStyle(.segmented)
+
+                                Button(store.uskOnAir[idx] == true ? "ON AIR" : "OFF") {
+                                    store.toggleUSK(idx)
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .tint(store.uskOnAir[idx] == true ? .orange : .gray)
                             }
-                            .buttonStyle(.borderedProminent)
-                            .tint(store.uskOnAir[idx] == true ? .orange : .gray)
                         }
                     }
                 }
@@ -144,33 +160,50 @@ struct SettingsPanelsView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 10))
 
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Downstream Keyers & Transition")
+                    Text(L10n.t("keyer.dskTitle", lang))
                         .font(.headline)
 
-                    HStack(spacing: 12) {
-                        ForEach(0..<2, id: \.self) { idx in
-                            Button {
-                                store.toggleDSK(idx)
-                            } label: {
-                                Label("DSK \(idx + 1)", systemImage: store.dskOnAir[idx] == true ? "checkmark.circle.fill" : "circle")
-                                    .frame(maxWidth: .infinity)
+                    if caps.dskCount > 0 {
+                        HStack(spacing: 12) {
+                            ForEach(0..<caps.dskCount, id: \.self) { idx in
+                                Button {
+                                    store.toggleDSK(idx)
+                                } label: {
+                                    Label("DSK \(idx + 1)", systemImage: store.dskOnAir[idx] == true ? "checkmark.circle.fill" : "circle")
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .tint(store.dskOnAir[idx] == true ? .red : .gray)
                             }
-                            .buttonStyle(.borderedProminent)
-                            .tint(store.dskOnAir[idx] == true ? .red : .gray)
                         }
+
+                        Divider()
                     }
 
-                    Divider()
-
                     HStack {
-                        Text(L10n.transitionRateLabel(store.transitionStyle, store.transitionRate, lang))
-                            .font(.subheadline.monospaced())
+                        Text(
+                            L10n.transitionRateValueLabel(
+                                store.transitionStyle,
+                                store.transitionRateValue,
+                                isSeconds: !store.transitionRateUsesFrames,
+                                lang
+                            )
+                        )
+                        .font(.subheadline.monospaced())
                         Spacer()
-                        Stepper("", value: Binding(
-                            get: { store.transitionRate },
-                            set: { store.setTransitionRate($0) }
-                        ), in: 5...60, step: 5)
-                        .labelsHidden()
+                        if store.transitionRateUsesFrames {
+                            Stepper("", value: Binding(
+                                get: { store.transitionRate },
+                                set: { store.setTransitionRate($0) }
+                            ), in: 5...60, step: 5)
+                            .labelsHidden()
+                        } else {
+                            Stepper("", value: Binding(
+                                get: { store.transitionRateValue },
+                                set: { store.setTransitionRate($0) }
+                            ), in: 0.5...8.0, step: 0.5)
+                            .labelsHidden()
+                        }
                     }
                 }
                 .padding(14)
@@ -185,46 +218,68 @@ struct SettingsPanelsView: View {
     // MARK: - 3. 錄影、串流與輸出路由
 
     private var mediaAndIOPanel: some View {
-        ScrollView {
+        let caps = store.capabilities
+        return ScrollView {
             HStack(alignment: .top, spacing: 20) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(L10n.t("media.recLiveTitle", lang))
-                        .font(.headline)
+                    HStack {
+                        Text(L10n.t("media.recLiveTitle", lang))
+                            .font(.headline)
+                        Spacer()
+                        if store.isRecording && store.recordDurationSeconds > 0 {
+                            Text(formattedDuration(store.recordDurationSeconds))
+                                .font(.caption.monospaced().bold())
+                                .foregroundStyle(Color.red)
+                        }
+                    }
 
                     HStack(spacing: 12) {
                         Button {
                             store.toggleRecording(iso: false)
                         } label: {
                             Label(
-                                store.isRecording ? L10n.t("media.stopRec", lang) : L10n.t("media.startPgmRec", lang),
+                                store.recordStatus == 1 ? L10n.t("media.stopRec", lang) : L10n.t("media.startPgmRec", lang),
                                 systemImage: "record.circle"
                             )
                             .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(store.isRecording ? .red : .gray)
+                        .tint(store.recordStatus == 1 ? .red : .gray)
+                        .disabled(store.recordStatus == 2)
 
-                        Button {
-                            store.toggleRecording(iso: true)
-                        } label: {
-                            Label(L10n.t("media.isoRec", lang), systemImage: "externaldrive.badge.plus")
+                        if caps.supportsISORecord {
+                            Button {
+                                store.toggleRecording(iso: true)
+                            } label: {
+                                Label(
+                                    store.isISORecording ? L10n.t("media.stopIsoRec", lang) : L10n.t("media.isoRec", lang),
+                                    systemImage: "externaldrive.badge.plus"
+                                )
                                 .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(store.isISORecording ? .red : Color(white: 0.25))
+                            .disabled(store.recordStatus == 1)
                         }
-                        .buttonStyle(.bordered)
-                        .disabled(store.isRecording)
+                    }
+
+                    if !caps.supportsISORecord {
+                        Text(L10n.t("media.isoUnsupported", lang))
+                            .font(.caption2)
+                            .foregroundStyle(Color.secondary)
                     }
 
                     Button {
                         store.toggleLive()
                     } label: {
                         Label(
-                            store.isLive ? L10n.t("media.stopLive", lang) : L10n.t("media.startLive", lang),
+                            liveButtonLabel,
                             systemImage: "dot.radiowaves.left.and.right"
                         )
                         .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(store.isLive ? .red : .blue)
+                    .tint(liveButtonTint)
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -250,9 +305,15 @@ struct SettingsPanelsView: View {
                         .frame(width: 210)
                     }
 
-                    outputPickerRow(title: "HDMI Out 1", outputId: 21001)
-                    outputPickerRow(title: "HDMI Out 2", outputId: 21002)
-                    outputPickerRow(title: "SDI Out", outputId: 20001)
+                    if caps.videoOutSources.isEmpty {
+                        Text(L10n.t("media.noOutputs", lang))
+                            .font(.caption)
+                            .foregroundStyle(Color.secondary)
+                    } else {
+                        ForEach(caps.videoOutSources, id: \.self) { outputId in
+                            outputPickerRow(title: store.outputTitle(for: outputId), outputId: outputId)
+                        }
+                    }
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -263,21 +324,42 @@ struct SettingsPanelsView: View {
         }
     }
 
+    private var liveButtonLabel: String {
+        switch store.liveStatus {
+        case 1: return L10n.t("media.stopLive", lang)
+        case 2: return L10n.t("media.liveAbnormal", lang)
+        default: return L10n.t("media.startLive", lang)
+        }
+    }
+
+    private var liveButtonTint: Color {
+        switch store.liveStatus {
+        case 1: return .red
+        case 2: return .orange
+        default: return .blue
+        }
+    }
+
+    private func formattedDuration(_ seconds: Int) -> String {
+        let hrs = seconds / 3600
+        let mins = (seconds % 3600) / 60
+        let secs = seconds % 60
+        return String(format: "%02d:%02d:%02d", hrs, mins, secs)
+    }
+
     private func outputPickerRow(title: String, outputId: Int) -> some View {
-        HStack {
+        let options = store.outputSourceOptions(for: outputId)
+        let defaultTag = options.first ?? 10010
+        return HStack {
             Text(title)
                 .font(.subheadline.monospaced())
             Spacer()
             Picker(title, selection: Binding(
-                get: { store.outSource[outputId] ?? 10010 },
+                get: { store.outSource[outputId] ?? defaultTag },
                 set: { store.setOutSource(outputId: outputId, sourceId: $0) }
             )) {
-                Text("PGM").tag(10010)
-                Text("PVW").tag(10011)
-                Text("Multiview").tag(9001)
-                Text("MultiSource").tag(5001)
-                ForEach(1...4, id: \.self) { ch in
-                    Text("IN \(ch)").tag(ch)
+                ForEach(options, id: \.self) { srcId in
+                    Text(store.outputSourceLabel(for: srcId)).tag(srcId)
                 }
             }
             .pickerStyle(.menu)
@@ -427,6 +509,33 @@ struct SettingsPanelsView: View {
 
                     Divider()
 
+                    // 裝置型號設定（支援自動偵測或手動覆寫機型設定檔）
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Label(L10n.t("sys.deviceProfile", lang), systemImage: "cpu")
+                                .font(.subheadline)
+                            Spacer()
+                            Picker(L10n.t("sys.deviceProfile", lang), selection: $store.selectedModelOverride) {
+                                ForEach(OseeModelKind.selectableCases) { model in
+                                    Text(model.localizedOptionLabel(in: lang)).tag(model)
+                                }
+                            }
+                            .pickerStyle(.menu)
+                        }
+
+                        HStack(spacing: 8) {
+                            Text("\(L10n.t("sys.protocol", lang)): \(store.capabilities.dialect.rawValue)")
+                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Color.white.opacity(0.08))
+                                .clipShape(Capsule())
+                            Text(store.capabilities.capabilitySummary(in: lang))
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(Color.secondary)
+                        }
+                    }
+
                     // 語言切換（預設跟隨系統，支援繁中／英文／日文即時切換）
                     HStack {
                         Label(L10n.t("sys.language", lang), systemImage: "globe")
@@ -445,16 +554,19 @@ struct SettingsPanelsView: View {
                     Toggle(L10n.t("sys.keepAwake", lang), isOn: $store.keepScreenAwake)
 
                     Divider()
-                    Text(L10n.t("sys.channelNames", lang))
+                    Text(L10n.t("sys.customSourceNames", lang))
                         .font(.subheadline.bold())
+                    let inputSources = store.capabilities.inputSources
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 8) {
-                        ForEach(0..<8, id: \.self) { i in
+                        ForEach(inputSources, id: \.self) { srcId in
+                            let badge = GSPSourceCatalog.shortBadge(for: srcId, dialect: store.capabilities.dialect)
+                            let current = store.label(forInputSource: srcId)
                             TactileValueField(
-                                placeholder: "CAM \(i + 1)",
-                                value: store.channelNames[i]
+                                placeholder: badge,
+                                value: current
                             ) {
-                                activeInput = TactileInputRequest(mode: .channelName, initialValue: store.channelNames[i]) { newName in
-                                    store.channelNames[i] = newName.isEmpty ? "CAM \(i + 1)" : newName
+                                activeInput = TactileInputRequest(mode: .channelName, initialValue: current) { newName in
+                                    store.updateLabel(forSource: srcId, newLabel: newName)
                                 }
                             }
                         }

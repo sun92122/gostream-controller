@@ -31,8 +31,17 @@ nonisolated enum GSPConnectionState: Equatable, Sendable {
     }
 }
 
+nonisolated protocol GSPTransport: AnyObject, Sendable {
+    var onStateChange: (@Sendable (GSPConnectionState) -> Void)? { get set }
+    var onCommandsReceived: (@Sendable ([GSPCommand]) -> Void)? { get set }
+    var onError: (@Sendable (String) -> Void)? { get set }
+    func connect(host: String, port: UInt16)
+    func disconnect()
+    func send(_ command: GSPCommand)
+}
+
 /// 封裝 Apple Network.framework (NWConnection) 的原生 TCP 客戶端
-nonisolated final class GSPClient: @unchecked Sendable {
+nonisolated final class GSPClient: GSPTransport, @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.gostream.tcpclient", qos: .userInitiated)
     private var connection: NWConnection?
     private let packetBuffer = GSPPacketBuffer()

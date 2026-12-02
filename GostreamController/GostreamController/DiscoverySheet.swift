@@ -83,7 +83,7 @@ struct DiscoverySheetView: View {
                                 let isCurrentConnected = (store.host == device.ip && store.connectionState.isConnected)
                                 Button {
                                     store.scanner.stopScan()
-                                    store.connectTo(host: device.ip, port: Int(device.port))
+                                    store.connectTo(host: device.ip, port: Int(device.port), hintModel: device.modelKind)
                                     dismiss()
                                 } label: {
                                     HStack(spacing: 12) {
@@ -92,9 +92,20 @@ struct DiscoverySheetView: View {
                                             .foregroundStyle(device.verifiedGSP ? Color.green : Color.orange)
 
                                         VStack(alignment: .leading, spacing: 3) {
-                                            Text(device.name)
-                                                .font(.headline)
-                                                .foregroundStyle(Color.white)
+                                            HStack(spacing: 6) {
+                                                Text(device.name)
+                                                    .font(.headline)
+                                                    .foregroundStyle(Color.white)
+                                                if let model = device.modelKind, model != .auto {
+                                                    Text(model.shortBadge)
+                                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                                        .padding(.horizontal, 6)
+                                                        .padding(.vertical, 2)
+                                                        .background(Color.cyan.opacity(0.20))
+                                                        .foregroundStyle(Color.cyan)
+                                                        .clipShape(Capsule())
+                                                }
+                                            }
                                             Text("\(device.ip):\(device.port)" + (device.version.map { " · v\($0)" } ?? ""))
                                                 .font(.system(size: 12, design: .monospaced))
                                                 .foregroundStyle(Color.secondary)
