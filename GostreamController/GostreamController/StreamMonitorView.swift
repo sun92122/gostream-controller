@@ -74,24 +74,50 @@ final class StreamMonitorState {
 
     var player: AVPlayer?
 
+    /// 正規化後的 MediaMTX 串流路徑（自動移除誤填的 /whip、/whep 或 /index.m3u8）
+    private var normalizedBasePath: String {
+        var p = streamPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        for suffix in ["/whip", "/whep", "/index.m3u8"] {
+            if p.lowercased().hasSuffix(suffix) {
+                p = String(p.dropLast(suffix.count))
+            }
+        }
+        p = p.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        return p.isEmpty ? "multiview" : p
+    }
+
     var composedURLString: String {
         let h = streamHost.trimmingCharacters(in: .whitespacesAndNewlines)
         let p = streamPort.trimmingCharacters(in: .whitespacesAndNewlines)
-        let rawPath = streamPath.trimmingCharacters(in: .whitespacesAndNewlines)
-        let cleanPath = rawPath.isEmpty ? "" : (rawPath.hasPrefix("/") ? rawPath : "/\(rawPath)")
         let portPart = p.isEmpty ? "" : ":\(p)"
-        return "http://\(h)\(portPart)\(cleanPath)"
+
+        switch selectedProtocol {
+        case .webRTC:
+            // MediaMTX 觀看頁為 http://<IP>:8889/<path>（相容 OBS WHIP 與 FFmpeg 推流）
+            return "http://\(h)\(portPart)/\(normalizedBasePath)"
+        case .hls:
+            let rawPath = streamPath.trimmingCharacters(in: .whitespacesAndNewlines)
+            if rawPath.lowercased().hasSuffix(".m3u8") {
+                let clean = rawPath.hasPrefix("/") ? rawPath : "/\(rawPath)"
+                return "http://\(h)\(portPart)\(clean)"
+            }
+            return "http://\(h)\(portPart)/\(normalizedBasePath)/index.m3u8"
+        case .customWeb:
+            let rawPath = streamPath.trimmingCharacters(in: .whitespacesAndNewlines)
+            let cleanPath = rawPath.isEmpty ? "" : (rawPath.hasPrefix("/") ? rawPath : "/\(rawPath)")
+            return "http://\(h)\(portPart)\(cleanPath)"
+        }
     }
 
     var obsWhipURLString: String {
         let h = streamHost.trimmingCharacters(in: .whitespacesAndNewlines)
         let p = streamPort.trimmingCharacters(in: .whitespacesAndNewlines)
-        let rawPath = streamPath.trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: "/index.m3u8", with: "")
-            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        let pathPart = rawPath.isEmpty ? "multiview" : rawPath
         let portPart = p.isEmpty ? ":8889" : ":\(p)"
-        return "http://\(h)\(portPart)/\(pathPart)/whip"
+        return "http://\(h)\(portPart)/\(normalizedBasePath)/whip"
+    }
+
+    var ffmpegRtspURLString: String {
+        "rtsp://127.0.0.1:8554/\(normalizedBasePath)"
     }
 
     init() {
@@ -395,6 +421,10 @@ struct StreamMonitorView: View {
                         Text("OBS WHIP: \(monitor.obsWhipURLString)")
                             .font(.system(size: 10.5, design: .monospaced))
                             .foregroundStyle(Color.cyan)
+                            .lineLimit(2)
+                        Text("FFmpeg:   \(monitor.ffmpegRtspURLString)")
+                            .font(.system(size: 10.5, design: .monospaced))
+                            .foregroundStyle(Color.green.opacity(0.85))
                             .lineLimit(2)
                     }
                 }

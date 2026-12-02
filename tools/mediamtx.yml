@@ -1,9 +1,14 @@
-# MediaMTX 區域網路低延遲設定檔（供 OBS WHIP -> iPad Multiview 監看使用）
-# 啟動方式：mediamtx mediamtx.yml
+# MediaMTX 區域網路低延遲設定檔（供 FFmpeg / OBS -> iPad Multiview 監看使用）
+# 啟動方式：mediamtx mediamtx.yml（或直接執行 python3 stream_capture.py 自動啟動）
 
 logLevel: info
 
-# 開啟 WebRTC（供 OBS WHIP 推流與 iPad MONITOR 分頁低延遲觀看）
+# 開啟 RTSP（供本機 FFmpeg 免 OBS 零轉碼推流進入 MediaMTX）
+rtsp: yes
+rtspAddress: :8554
+rtspTransports: [tcp]
+
+# 開啟 WebRTC（供 iPad MONITOR 分頁低延遲觀看，亦相容 OBS WHIP 推流）
 webrtc: yes
 webrtcAddress: :8889
 webrtcLocalUDPAddress: :8189
